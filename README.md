@@ -70,9 +70,13 @@ python w3id.py pr --id myonto
 After merge (usually days, on the maintainers' schedule):
 
 ```bash
-curl -sI -H "Accept: text/turtle" https://w3id.org/<id>/    # 303 -> .ttl
-curl -sI https://w3id.org/<id>/SomeClass                    # 303 -> docs#SomeClass
+python w3id.py check --id <id> --term SomeClass
+# ok   303 text/turtle  https://w3id.org/<id>/ -> ....ttl
+# ok   303 text/html    https://w3id.org/<id>/ -> docs
+# ok   303 text/html    https://w3id.org/<id>/SomeClass -> docs#SomeClass
 ```
+
+`check` exits 1 on any miss, so it can run on a schedule or in CI to catch a broken target.
 
 Then record the persistent IRI in your ontology's README and keep a copy of the `.htaccess` in that repo (for example `w3id/.htaccess`).
 
@@ -84,7 +88,7 @@ Then record the persistent IRI in your ontology's README and keep a copy of the 
 
 | Path | Purpose |
 |---|---|
-| `w3id.py` | The pipeline: `new` (generate) and `pr` (fork, branch, commit, push, open PR) |
+| `w3id.py` | The pipeline: `new` (generate), `pr` (fork, branch, commit, push, open PR) and `check` (verify the live redirects) |
 | `template/.htaccess` | Content-negotiation rules with the contact block w3id.org requires |
 | `template/README.md` | Identifier and contact README placed beside the rules |
 | `examples/pvcollada/` | The live PV-Collada rules, as merged upstream |
