@@ -4,8 +4,9 @@
   python w3id.py new --id myonto --title "My Ontology" --ttl URL --docs URL --email you@example.org \\
       --maintainer "Your Name" --github yourname
   python w3id.py pr  --id myonto     # needs git + gh (signed in); forks perma-id/w3id.org
+  python w3id.py check --id myonto [--term ClassName]   # after merge: verify the live 303s
 """
-import argparse, json, pathlib, re, shutil, subprocess, sys
+import argparse, json, pathlib, re, shutil, subprocess, sys, urllib.error, urllib.request
 
 HERE = pathlib.Path(__file__).resolve().parent
 OUT, WORK, UPSTREAM = HERE / "out" / "ids", HERE / "work" / "w3id.org", "perma-id/w3id.org"
@@ -59,6 +60,27 @@ def pr(a):
               "--title", f"{verb} /{a.id}/", "--body", body))
 
 
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args):
+        return None
+
+
+def check(a):
+    """Request the live id like an RDF client and a browser; expect 303 to the right targets."""
+    opener, base, failed = urllib.request.build_opener(NoRedirect), f"https://w3id.org/{a.id}/", 0
+    cases = [("text/turtle", base, ".ttl"), ("text/html", base, ""), ("text/html", base + a.term, "#" + a.term)]
+    for accept, url, expect in cases if a.term else cases[:2]:
+        try:
+            r = opener.open(urllib.request.Request(url, headers={"Accept": accept}), timeout=15)
+            status, loc = r.status, r.headers.get("Location", "")
+        except urllib.error.HTTPError as e:
+            status, loc = e.code, e.headers.get("Location", "")
+        ok = status == 303 and expect in loc
+        failed += not ok
+        print(f"{'ok  ' if ok else 'FAIL'} {status} {accept:<12} {url} -> {loc or '-'}")
+    sys.exit(1 if failed else 0)
+
+
 p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
 sub = p.add_subparsers(dest="cmd", required=True)
 n = sub.add_parser("new")
@@ -68,6 +90,9 @@ n.add_argument("--maintainer", required=True, help="person responsible for the i
 n.add_argument("--github", required=True, help="maintainer's GitHub username (w3id.org requires it)")
 n.add_argument("--org", default="", help="organization shown beside the maintainer")
 sub.add_parser("pr").add_argument("--id", required=True)
+c = sub.add_parser("check")
+c.add_argument("--id", required=True)
+c.add_argument("--term", default="", help="a class name to test the term redirect")
 a = p.parse_args()
-{"new": new, "pr": pr}[a.cmd](a)
+{"new": new, "pr": pr, "check": check}[a.cmd](a)
 # Thompson Axiomata LLC — Brent Alexander Thompson
