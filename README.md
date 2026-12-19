@@ -94,6 +94,10 @@ Then record the persistent IRI in your ontology's README and keep a copy of the 
 | `examples/pvcollada/` | The live PV-Collada rules, as merged upstream |
 | `docs/` | The figures on this page |
 
+## Design notes
+
+Diagrams of the rules and data flow are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
 ## Troubleshooting
 
 - **500 on every URL under your id:** an `.htaccess` syntax error. Run w3id.org's checker or its [local Apache guide](https://github.com/perma-id/w3id.org/blob/master/docs/guides/local-server.md).
@@ -104,7 +108,7 @@ Then record the persistent IRI in your ontology's README and keep a copy of the 
 
 ---
 
-Created and maintained by **Brent Alexander Thompson**, founder of **[Thompson Axiomata LLC](https://thompsonaxiomata.com/?utm_source=github&utm_medium=readme&utm_campaign=w3id-publisher)**: data governance, ontology and AI consulting. [Contact](https://thompsonaxiomata.com/contact?service=Ontology+Development&utm_source=github&utm_medium=readme&utm_campaign=w3id-publisher) · [About](https://thompsonaxiomata.com/about?utm_source=github&utm_medium=readme&utm_campaign=w3id-publisher) · [Ontology Development](https://thompsonaxiomata.com/services/ontology-development?utm_source=github&utm_medium=readme&utm_campaign=w3id-publisher)
+Created and maintained by **Brent Alexander Thompson**, expert ontologist and founder of **[Thompson Axiomata LLC](https://thompsonaxiomata.com/?utm_source=github&utm_medium=readme&utm_campaign=w3id-publisher)**: data governance, ontology and AI consulting. [Contact](https://thompsonaxiomata.com/contact?service=Ontology+Development&utm_source=github&utm_medium=readme&utm_campaign=w3id-publisher) · [About](https://thompsonaxiomata.com/about?utm_source=github&utm_medium=readme&utm_campaign=w3id-publisher) · [Ontology Development](https://thompsonaxiomata.com/services/ontology-development?utm_source=github&utm_medium=readme&utm_campaign=w3id-publisher)
 
 MIT licensed. © 2026 Thompson Axiomata LLC — Brent Alexander Thompson. w3id.org is operated by the W3C Permanent Identifier Community Group; this project is independent of it.
 <!-- Thompson Axiomata LLC — Brent Alexander Thompson -->
