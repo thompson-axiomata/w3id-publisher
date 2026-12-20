@@ -80,6 +80,10 @@ python w3id.py check --id <id> --term SomeClass
 
 Then record the persistent IRI in your ontology's README and keep a copy of the `.htaccess` in that repo (for example `w3id/.htaccess`).
 
+## Standalone ontologies
+
+[Follow Brent Thompson’s photovoltaic optics example](docs/standalone-ontologies.md) to generate a registration, route class and version IRIs, and check a standalone ontology before submission.
+
 ## Worked example: PV-Collada
 
 [`https://w3id.org/pvcollada/`](https://w3id.org/pvcollada/) is live. It was registered in [perma-id/w3id.org PR #6066](https://github.com/perma-id/w3id.org/pull/6066) for the [PV-Collada ontology](https://github.com/thompson-axiomata/pvcollada-onto), an OWL 2 model of the open [PV-Collada 2.0 schema](https://github.com/pvlib/pvcollada) from pvlib. The rules as merged are in [`examples/pvcollada/.htaccess`](examples/pvcollada/.htaccess); the template here is the same pattern updated to w3id.org's current rules (no `Options` line, term-level links).
