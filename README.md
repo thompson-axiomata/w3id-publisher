@@ -1,4 +1,4 @@
-<!-- Copyright © 2026 Thompson Axiomata LLC — Brent Alexander Thompson. All rights reserved. -->
+<!-- Copyright © 2026 Thompson Axiomata LLC — Brent Alexander Thompson. MIT License. -->
 <p align="center"><img src=".github/brand-mark.svg" width="72" alt="Thompson Axiomata"></p>
 
 # w3id-publisher
