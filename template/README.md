@@ -5,6 +5,9 @@ Permanent identifiers for the {{title}}.
 
 `https://w3id.org/{{id}}/` redirects RDF clients to <{{ttl}}> and browsers to <{{docs}}>.
 
+- Namespace: <{{namespace}}>
+- Creator: {{creator}}
+
 ## Contacts
 
 - {{who}}

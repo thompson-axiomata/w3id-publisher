@@ -1,8 +1,8 @@
 # Thompson Axiomata LLC — Brent Alexander Thompson
 """w3id-publisher (TA-W3ID-001): generate ids/<id>/ for w3id.org and open the PR.
 
-  python w3id.py new --id myonto --title "My Ontology" --ttl URL --docs URL --email you@example.org \\
-      --maintainer "Your Name" --github yourname
+  python w3id.py new --id myonto --title "My Ontology"     # everything else comes from DEFAULTS
+  python w3id.py new --id myonto --title "My Ontology" --namespace https://example.org/myonto#
   python w3id.py pr  --id myonto     # needs git + gh (signed in); forks perma-id/w3id.org
   python w3id.py check --id myonto [--term ClassName]   # after merge: verify the live 303s
 """
@@ -10,6 +10,16 @@ import argparse, json, pathlib, re, shutil, subprocess, sys, urllib.error, urlli
 
 HERE = pathlib.Path(__file__).resolve().parent
 OUT, WORK, UPSTREAM = HERE / "out" / "ids", HERE / "work" / "w3id.org", "perma-id/w3id.org"
+
+# Used by `new` when a flag is omitted. {id} becomes the --id value.
+DEFAULTS = {
+    "namespace": "https://thompsonaxiomata.com/ns/{id}#",
+    "creator": "Brent Thompson",
+    "maintainer": "Brent Thompson",
+    "org": "Thompson Axiomata LLC",
+    "email": "brent@thompsonaxiomata.com",
+    "github": "TheAlgoDev",
+}
 
 
 def run(*cmd, cwd=None):
@@ -20,6 +30,16 @@ def run(*cmd, cwd=None):
 def new(a):
     if not re.fullmatch(r"[a-z0-9][a-z0-9-]*", a.id):
         sys.exit("id must be lowercase letters, digits and hyphens")
+    a.namespace = a.namespace.replace("{id}", a.id)
+    if a.namespace[-1:] not in ("#", "/"):
+        sys.exit("namespace must end with # or /")
+    a.iri = a.namespace.rstrip("#")
+    if not (a.ttl and a.docs) and (a.namespace.endswith("/") or "//w3id.org/" in a.namespace):
+        sys.exit("this namespace needs --ttl and --docs: only a # namespace on your own host can be its own target")
+    a.ttl, a.docs = a.ttl or a.iri, a.docs or a.iri
+    for url in (a.iri, a.ttl, a.docs):
+        if not re.fullmatch(r"https://[^\s%$#\\\"<>]+", url):
+            sys.exit(f"not a usable https URL: {url}")
     dest = OUT / a.id
     dest.mkdir(parents=True, exist_ok=True)
     vals = {k: v for k, v in vars(a).items() if isinstance(v, str)}
@@ -30,6 +50,18 @@ def new(a):
             text = text.replace("{{%s}}" % k, v)
         (dest / name).write_text(text, encoding="utf-8", newline="\n")
     (dest.parent.parent / f"{a.id}.json").write_text(json.dumps(vals, indent=2), encoding="utf-8")
+    header = dest.parent.parent / f"{a.id}-header.ttl"
+    header.write_text(f"""@prefix : <{a.namespace}> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix dcterms: <http://purl.org/dc/terms/> .
+@prefix vann: <http://purl.org/vocab/vann/> .
+
+<{a.iri}> a owl:Ontology ;
+    dcterms:title {json.dumps(a.title, ensure_ascii=False)} ;
+    dcterms:creator {json.dumps(a.creator, ensure_ascii=False)} ;
+    vann:preferredNamespaceUri "{a.namespace}" .
+""", encoding="utf-8", newline="\n")
+    print(f"Wrote {header}. Its IRI, prefix and creator must match your ontology file.")
     print(f"Wrote {dest}. Review it, then: python w3id.py pr --id {a.id}")
 
 
@@ -55,6 +87,7 @@ def pr(a):
     body = (f"{verb}s `https://w3id.org/{a.id}/` for the {meta['title']}.\n\n"
             f"- RDF clients (Turtle, RDF/XML, N-Triples, JSON-LD) → 303 to {meta['ttl']}\n"
             f"- Browsers and terms → 303 to {meta['docs']}\n\n"
+            f"Namespace: {meta.get('namespace', f'https://w3id.org/{a.id}/')}\nCreator: {meta.get('creator', meta['maintainer'])}\n"
             f"Maintainer: {meta['maintainer']} (GitHub @{meta['github']})")
     print(run("gh", "pr", "create", "--repo", UPSTREAM, "--head", f"{user}:{branch}",
               "--title", f"{verb} /{a.id}/", "--body", body))
@@ -68,7 +101,10 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
 def check(a):
     """Request the live id like an RDF client and a browser; expect 303 to the right targets."""
     opener, base, failed = urllib.request.build_opener(NoRedirect), f"https://w3id.org/{a.id}/", 0
-    cases = [("text/turtle", base, ".ttl"), ("text/html", base, ""), ("text/html", base + a.term, "#" + a.term)]
+    saved = OUT.parent / f"{a.id}.json"
+    meta = json.loads(saved.read_text(encoding="utf-8")) if saved.exists() else {"ttl": ".ttl", "docs": ""}
+    cases = [("text/turtle", base, meta["ttl"]), ("text/html", base, meta["docs"]),
+             ("text/html", base + a.term, "#" + a.term)]
     for accept, url, expect in cases if a.term else cases[:2]:
         try:
             r = opener.open(urllib.request.Request(url, headers={"Accept": accept}), timeout=15)
@@ -84,11 +120,12 @@ def check(a):
 p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
 sub = p.add_subparsers(dest="cmd", required=True)
 n = sub.add_parser("new")
-for k in ("id", "title", "ttl", "docs", "email"):
+for k in ("id", "title"):
     n.add_argument(f"--{k}", required=True)
-n.add_argument("--maintainer", required=True, help="person responsible for the id")
-n.add_argument("--github", required=True, help="maintainer's GitHub username (w3id.org requires it)")
-n.add_argument("--org", default="", help="organization shown beside the maintainer")
+for k, v in DEFAULTS.items():
+    n.add_argument(f"--{k}", default=v, help="default: %(default)s")
+for k in ("ttl", "docs"):
+    n.add_argument(f"--{k}", default="", help="default: the namespace without its #")
 sub.add_parser("pr").add_argument("--id", required=True)
 c = sub.add_parser("check")
 c.add_argument("--id", required=True)

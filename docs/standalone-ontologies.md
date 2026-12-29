@@ -17,6 +17,7 @@ From the kit root, set PUBLIC_CONTACT to the public maintainer email that should
 
 ~~~sh
 python w3id.py new --id pv-optics --title "Photovoltaic optics ontology" \
+  --namespace https://w3id.org/pv-optics/ --org "" \
   --ttl https://ucf-photovoltaics.github.io/pv-optics/optics.ttl \
   --docs https://ucf-photovoltaics.github.io/pv-optics/ \
   --maintainer "Brent Thompson" --github TheAlgoDev --email "$PUBLIC_CONTACT"
