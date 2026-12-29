@@ -14,6 +14,12 @@
 # GitHub username: {{github}}
 RewriteEngine on
 
+# List of ontologies
+RewriteRule ^$ {{site}} [R=303,L]
+
+# Released versions: /<ontology>/1.0.0
+RewriteRule ^([a-z0-9][a-z0-9-]*)/([0-9][A-Za-z0-9._-]*)$ {{site}}$1/$2.ttl [R=303,L]
+
 # RDF clients: the ontology file
 RewriteCond %{HTTP_ACCEPT} text/turtle [OR]
 RewriteCond %{HTTP_ACCEPT} application/rdf\+xml [OR]

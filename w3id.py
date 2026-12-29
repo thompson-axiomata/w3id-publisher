@@ -14,6 +14,7 @@ OUT, WORK, UPSTREAM = HERE / "out" / "ids", HERE / "work" / "w3id.org", "perma-i
 DEFAULTS = {
     "namespace": "https://w3id.org/thompson-axiomata/{id}#",
     "site": "https://thompsonaxiomata.com/ns/",
+    "version": "1.0.0",
     "creator": "Brent Thompson",
     "maintainer": "Brent Thompson",
     "org": "Thompson Axiomata LLC",
@@ -44,6 +45,8 @@ def new(a):
     if a.namespace[-1:] not in ("#", "/"):
         sys.exit("namespace must end with # or /")
     a.iri = a.namespace.rstrip("#")
+    if not re.fullmatch(r"[0-9][A-Za-z0-9._-]*", a.version):
+        sys.exit("version must look like 1.0.0")
     shared = re.fullmatch(r"https://w3id\.org/([a-z0-9][a-z0-9-]*)/" + a.id + "#", a.namespace)
     if shared and not a.site.endswith("/"):
         sys.exit("site must end with /")
@@ -73,6 +76,7 @@ def new(a):
         (dest / name).write_text(text, encoding="utf-8", newline="\n")
     (OUT.parent / f"{project}.json").write_text(json.dumps(vals, indent=2), encoding="utf-8")
     header = dest.parent.parent / f"{a.id}-header.ttl"
+    version_iri = f"    owl:versionIRI <{a.iri}/{a.version}> ;\n" if shared else ""
     header.write_text(f"""@prefix : <{a.namespace}> .
 @prefix owl: <http://www.w3.org/2002/07/owl#> .
 @prefix dcterms: <http://purl.org/dc/terms/> .
@@ -81,7 +85,8 @@ def new(a):
 <{a.iri}> a owl:Ontology ;
     dcterms:title {json.dumps(a.title, ensure_ascii=False)} ;
     dcterms:creator {json.dumps(a.creator, ensure_ascii=False)} ;
-    vann:preferredNamespaceUri "{a.namespace}" .
+    owl:versionInfo "{a.version}" ;
+{version_iri}    vann:preferredNamespaceUri "{a.namespace}" .
 """, encoding="utf-8", newline="\n")
     print(f"Wrote {header}. Its IRI, prefix and creator must match your ontology file.")
     print(f"Wrote {dest}. Review it, then: python w3id.py pr --id {project}"
@@ -129,9 +134,12 @@ def check(a):
     saved = OUT.parent / f"{a.id}.json"
     meta = json.loads(saved.read_text(encoding="utf-8")) if saved.exists() else {"ttl": ".ttl", "docs": ""}
     opener, base, failed = urllib.request.build_opener(NoRedirect), meta.get("w3id", f"https://w3id.org/{a.id}/"), 0
-    cases = [("text/turtle", base, meta["ttl"]), ("text/html", base, meta["docs"]),
-             ("text/html", base + a.term, "#" + a.term)]
-    for accept, url, expect in cases if a.term else cases[:2]:
+    cases = [("text/turtle", base, meta["ttl"]), ("text/html", base, meta["docs"])]
+    if base.endswith("/"):
+        cases += [("text/html", base + a.term, "#" + a.term)] if a.term else []
+    else:  # shared project: test the released copy too
+        cases.append(("text/turtle", f"{base}/{meta['version']}", f"{meta['docs']}/{meta['version']}.ttl"))
+    for accept, url, expect in cases:
         try:
             r = opener.open(urllib.request.Request(url, headers={"Accept": accept}), timeout=15)
             status, loc = r.status, r.headers.get("Location", "")
@@ -158,7 +166,7 @@ for k in ("ttl", "docs"):
 sub.add_parser("pr").add_argument("--id", required=True)
 c = sub.add_parser("check")
 c.add_argument("--id", required=True)
-c.add_argument("--term", default="", help="a class name to test the term redirect")
+c.add_argument("--term", default="", help="a class name to test the term redirect (standalone ids)")
 a = p.parse_args()
 {"new": new, "pr": pr, "check": check}[a.cmd](a)
 # Thompson Axiomata LLC — Brent Alexander Thompson

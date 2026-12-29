@@ -60,6 +60,7 @@ Only `--id` and `--title` are required. The defaults are in `DEFAULTS` at the to
 | `--title` | required | Ontology name used in comments, README and the PR |
 | `--namespace` | `https://w3id.org/thompson-axiomata/{id}#` | Namespace of the ontology's terms; must end in `#` or `/` |
 | `--site` | `https://thompsonaxiomata.com/ns/` | Where the ontologies are hosted: `<site><id>` for people, `<site><id>.ttl` for software |
+| `--version` | `1.0.0` | `owl:versionInfo`, and the released copy at `https://w3id.org/thompson-axiomata/<id>/<version>` |
 | `--creator` | Brent Thompson | `dcterms:creator` in the header, and the creator shown in the registration |
 | `--ttl` | from `--site` | Standalone ids only: HTTPS URL RDF clients are sent to |
 | `--docs` | from `--site` | Standalone ids only: HTTPS URL browsers are sent to; terms add `#Term` |
