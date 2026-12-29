@@ -2,8 +2,7 @@
 """w3id-publisher (TA-W3ID-001): generate ids/<id>/ for w3id.org and open the PR.
 
   python w3id.py new --id myonto --title "My Ontology"     # everything else comes from DEFAULTS
-  python w3id.py new --id myonto --title "My Ontology" --namespace https://example.org/myonto#
-  python w3id.py pr  --id myonto     # needs git + gh (signed in); forks perma-id/w3id.org
+  python w3id.py pr  --id thompson-axiomata   # once per project; needs git + gh (signed in)
   python w3id.py check --id myonto [--term ClassName]   # after merge: verify the live 303s
 """
 import argparse, json, pathlib, re, shutil, subprocess, sys, urllib.error, urllib.request
@@ -13,7 +12,8 @@ OUT, WORK, UPSTREAM = HERE / "out" / "ids", HERE / "work" / "w3id.org", "perma-i
 
 # Used by `new` when a flag is omitted. {id} becomes the --id value.
 DEFAULTS = {
-    "namespace": "https://thompsonaxiomata.com/ns/{id}#",
+    "namespace": "https://w3id.org/thompson-axiomata/{id}#",
+    "site": "https://thompsonaxiomata.com/ns/",
     "creator": "Brent Thompson",
     "maintainer": "Brent Thompson",
     "org": "Thompson Axiomata LLC",
@@ -27,6 +27,16 @@ def run(*cmd, cwd=None):
     return subprocess.run(cmd, cwd=cwd, check=True, text=True, capture_output=True).stdout.strip()
 
 
+def live(url, accept):
+    """True if url answers 200, and RDF requests do not get a web page."""
+    req = urllib.request.Request(url, headers={"Accept": accept, "User-Agent": "w3id-publisher"})
+    try:
+        with urllib.request.urlopen(req, timeout=20) as r:
+            return r.status == 200 and (accept == "text/html" or r.headers.get_content_type() != "text/html")
+    except OSError:
+        return False
+
+
 def new(a):
     if not re.fullmatch(r"[a-z0-9][a-z0-9-]*", a.id):
         sys.exit("id must be lowercase letters, digits and hyphens")
@@ -34,22 +44,34 @@ def new(a):
     if a.namespace[-1:] not in ("#", "/"):
         sys.exit("namespace must end with # or /")
     a.iri = a.namespace.rstrip("#")
+    shared = re.fullmatch(r"https://w3id\.org/([a-z0-9][a-z0-9-]*)/" + a.id + "#", a.namespace)
+    if shared and not a.site.endswith("/"):
+        sys.exit("site must end with /")
+    if shared and (a.ttl or a.docs):
+        sys.exit("a shared namespace uses --site, not --ttl and --docs")
+    if shared:
+        a.ttl, a.docs = f"{a.site}{a.id}.ttl", a.site + a.id
     if not (a.ttl and a.docs) and (a.namespace.endswith("/") or "//w3id.org/" in a.namespace):
         sys.exit("this namespace needs --ttl and --docs: only a # namespace on your own host can be its own target")
     a.ttl, a.docs = a.ttl or a.iri, a.docs or a.iri
     for url in (a.iri, a.ttl, a.docs):
         if not re.fullmatch(r"https://[^\s%$#\\\"<>]+", url):
             sys.exit(f"not a usable https URL: {url}")
-    dest = OUT / a.id
+    project = shared[1] if shared else a.id
+    dest = OUT / project
     dest.mkdir(parents=True, exist_ok=True)
     vals = {k: v for k, v in vars(a).items() if isinstance(v, str)}
+    vals["w3id"] = a.iri if shared else f"https://w3id.org/{a.id}/"
+    (OUT.parent / f"{a.id}.json").write_text(json.dumps(vals, indent=2), encoding="utf-8")
+    if shared:
+        vals.update(id=project, title=f"{a.org or project} ontologies", namespace=f"https://w3id.org/{project}/<ontology>#")
     vals["who"] = a.maintainer + (f" ({a.org})" if a.org else "")
     for name in (".htaccess", "README.md"):
-        text = (HERE / "template" / name).read_text(encoding="utf-8").split("\n", 1)[1]  # drop template header
+        text = (HERE / "template" / ("project" if shared else "") / name).read_text(encoding="utf-8").split("\n", 1)[1]  # drop template header
         for k, v in vals.items():
             text = text.replace("{{%s}}" % k, v)
         (dest / name).write_text(text, encoding="utf-8", newline="\n")
-    (dest.parent.parent / f"{a.id}.json").write_text(json.dumps(vals, indent=2), encoding="utf-8")
+    (OUT.parent / f"{project}.json").write_text(json.dumps(vals, indent=2), encoding="utf-8")
     header = dest.parent.parent / f"{a.id}-header.ttl"
     header.write_text(f"""@prefix : <{a.namespace}> .
 @prefix owl: <http://www.w3.org/2002/07/owl#> .
@@ -62,7 +84,8 @@ def new(a):
     vann:preferredNamespaceUri "{a.namespace}" .
 """, encoding="utf-8", newline="\n")
     print(f"Wrote {header}. Its IRI, prefix and creator must match your ontology file.")
-    print(f"Wrote {dest}. Review it, then: python w3id.py pr --id {a.id}")
+    print(f"Wrote {dest}. Review it, then: python w3id.py pr --id {project}"
+          + (" (once; later ontologies need no new registration)" if shared else ""))
 
 
 def pr(a):
@@ -70,6 +93,9 @@ def pr(a):
     if not (src / ".htaccess").exists():
         sys.exit(f"Run 'new' first: {src} missing")
     meta = json.loads((src.parent.parent / f"{a.id}.json").read_text(encoding="utf-8"))
+    for url, accept in ((meta["ttl"], "text/turtle"), (meta["docs"], "text/html")):
+        if not live(url, accept):
+            sys.exit(f"Not live yet, so nothing was submitted: {url}")
     user = run("gh", "api", "user", "-q", ".login")
     run("gh", "repo", "fork", UPSTREAM, "--clone=false")
     run("gh", "repo", "sync", f"{user}/w3id.org")
@@ -100,9 +126,9 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
 
 def check(a):
     """Request the live id like an RDF client and a browser; expect 303 to the right targets."""
-    opener, base, failed = urllib.request.build_opener(NoRedirect), f"https://w3id.org/{a.id}/", 0
     saved = OUT.parent / f"{a.id}.json"
     meta = json.loads(saved.read_text(encoding="utf-8")) if saved.exists() else {"ttl": ".ttl", "docs": ""}
+    opener, base, failed = urllib.request.build_opener(NoRedirect), meta.get("w3id", f"https://w3id.org/{a.id}/"), 0
     cases = [("text/turtle", base, meta["ttl"]), ("text/html", base, meta["docs"]),
              ("text/html", base + a.term, "#" + a.term)]
     for accept, url, expect in cases if a.term else cases[:2]:
@@ -113,6 +139,9 @@ def check(a):
             status, loc = e.code, e.headers.get("Location", "")
         ok = status == 303 and expect in loc
         failed += not ok
+        if ok and not live(loc, accept):
+            ok, loc = False, f"{loc} (target not live)"
+            failed += 1
         print(f"{'ok  ' if ok else 'FAIL'} {status} {accept:<12} {url} -> {loc or '-'}")
     sys.exit(1 if failed else 0)
 
@@ -125,7 +154,7 @@ for k in ("id", "title"):
 for k, v in DEFAULTS.items():
     n.add_argument(f"--{k}", default=v, help="default: %(default)s")
 for k in ("ttl", "docs"):
-    n.add_argument(f"--{k}", default="", help="default: the namespace without its #")
+    n.add_argument(f"--{k}", default="", help="only for a standalone id or your own domain")
 sub.add_parser("pr").add_argument("--id", required=True)
 c = sub.add_parser("check")
 c.add_argument("--id", required=True)

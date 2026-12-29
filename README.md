@@ -34,14 +34,21 @@ Needs Python 3.9+ (standard library only). `pr` also needs `git` and the [GitHub
 ```bash
 git clone https://github.com/thompson-axiomata/w3id-publisher && cd w3id-publisher
 
-# 1. Generate out/ids/<id>/ and out/<id>-header.ttl
+# 1. Generate the header to paste into your ontology, and the project's redirect rules
 python w3id.py new --id myonto --title "My Ontology"
 
-# 2. Review out/ids/myonto/, then open the PR to perma-id/w3id.org
-python w3id.py pr --id myonto
+# 2. Publish the ontology at https://thompsonaxiomata.com/ns/myonto
+
+# 3. Once per project: review out/ids/thompson-axiomata/, then open the PR to perma-id/w3id.org
+python w3id.py pr --id thompson-axiomata
+
+# 4. After it merges, for every ontology
+python w3id.py check --id myonto
 ```
 
-`pr` forks `perma-id/w3id.org` to your account (once), syncs the fork, commits `ids/<id>/` on branch `add-<id>` in `work/w3id.org`, pushes and opens the pull request. Rerun it after edits to update the same PR; it titles the PR "Update" when the id already exists upstream.
+Every ontology lives under one registered project: `https://w3id.org/thompson-axiomata/<id>#Term`. After that registration merges, a new ontology needs steps 1, 2 and 4 only. If the site ever moves, one rule changes and no IRI does.
+
+`pr` stops if the ontology is not live. It then forks `perma-id/w3id.org` to your account (once), syncs the fork, commits `ids/<id>/` on branch `add-<id>` in `work/w3id.org`, pushes and opens the pull request. Rerun it after edits to update the same PR; it titles the PR "Update" when the id already exists upstream.
 
 ### Options (`new`)
 
@@ -49,16 +56,17 @@ Only `--id` and `--title` are required. The defaults are in `DEFAULTS` at the to
 
 | Flag | Default | Meaning |
 |---|---|---|
-| `--id` | required | Lowercase letters, digits, hyphens. Becomes `https://w3id.org/<id>/` |
+| `--id` | required | Lowercase letters, digits, hyphens |
 | `--title` | required | Ontology name used in comments, README and the PR |
-| `--namespace` | `https://thompsonaxiomata.com/ns/{id}#` | Namespace of the ontology's terms; must end in `#` or `/` |
+| `--namespace` | `https://w3id.org/thompson-axiomata/{id}#` | Namespace of the ontology's terms; must end in `#` or `/` |
+| `--site` | `https://thompsonaxiomata.com/ns/` | Where the ontologies are hosted: `<site><id>` for people, `<site><id>.ttl` for software |
 | `--creator` | Brent Thompson | `dcterms:creator` in the header, and the creator shown in the registration |
-| `--ttl` | namespace without `#` | HTTPS URL RDF clients are sent to |
-| `--docs` | namespace without `#` | HTTPS URL browsers are sent to; terms add `#Term` |
+| `--ttl` | from `--site` | Standalone ids only: HTTPS URL RDF clients are sent to |
+| `--docs` | from `--site` | Standalone ids only: HTTPS URL browsers are sent to; terms add `#Term` |
 | `--maintainer`, `--org` | Brent Thompson, Thompson Axiomata LLC | Who is responsible for the identifier |
 | `--email`, `--github` | brent@thompsonaxiomata.com, TheAlgoDev | Contact details; w3id.org requires the GitHub username |
 
-To use w3id.org itself as the namespace, pass `--namespace https://w3id.org/<id>/` with `--ttl` and `--docs`.
+For a standalone id, pass `--namespace https://w3id.org/<id>/` with `--ttl` and `--docs`. For a client, change the project in `--namespace` and pass `--site`.
 
 `out/<id>-header.ttl` holds the matching `owl:Ontology` block. The tool does not edit your ontology file.
 
@@ -97,6 +105,7 @@ Then record the persistent IRI in your ontology's README and keep a copy of the 
 |---|---|
 | `w3id.py` | The pipeline: `new` (generate), `pr` (fork, branch, commit, push, open PR) and `check` (verify the live redirects) |
 | `template/.htaccess` | Content-negotiation rules with the contact block w3id.org requires |
+| `template/project/` | The same two files for a project that holds many ontologies (the default) |
 | `template/README.md` | Identifier and contact README placed beside the rules |
 | `examples/pvcollada/` | The live PV-Collada rules, as merged upstream |
 | `docs/` | The figures on this page |
