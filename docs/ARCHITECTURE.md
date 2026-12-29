@@ -30,7 +30,7 @@ flowchart LR
   R["https://w3id.org/&lt;id&gt;/..."] --> A{"Accept header"}
   A -- "text/turtle, RDF/XML,<br>N-Triples, JSON-LD" --> T["303 → ontology .ttl"]
   A -- "text/html or */*" --> D["303 → documentation"]
-  R2["https://w3id.org/&lt;id&gt;/Term"] --> D2["303 → documentation#Term"]
+  R2["https://w3id.org/&lt;project&gt;/&lt;id&gt;#Term"] --> D2["303 → site/&lt;id&gt;; the browser keeps #Term"]
 ```
 
 ## What `check` verifies

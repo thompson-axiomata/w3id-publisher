@@ -1,0 +1,31 @@
+# Thompson Axiomata LLC — Brent Alexander Thompson (template header, removed on generate)
+# # /{{id}}/
+#
+# https://w3id.org/{{id}}/<ontology> identifies one of the {{title}}.
+# RDF clients get the Turtle file; browsers get the documentation.
+#
+# Creator: {{creator}}
+#
+# ## Contact
+# This space is administered by:
+#
+# {{who}}
+# {{email}}
+# GitHub username: {{github}}
+RewriteEngine on
+
+# List of ontologies
+RewriteRule ^$ {{site}} [R=303,L]
+
+# Released versions: /<ontology>/1.0.0
+RewriteRule ^([a-z0-9][a-z0-9-]*)/([0-9][A-Za-z0-9._-]*)$ {{site}}$1/$2.ttl [R=303,L]
+
+# RDF clients: the ontology file
+RewriteCond %{HTTP_ACCEPT} text/turtle [OR]
+RewriteCond %{HTTP_ACCEPT} application/rdf\+xml [OR]
+RewriteCond %{HTTP_ACCEPT} application/n-triples [OR]
+RewriteCond %{HTTP_ACCEPT} application/ld\+json
+RewriteRule ^([a-z0-9][a-z0-9-]*)/?$ {{site}}$1.ttl [R=303,L]
+
+# Everyone else: documentation. Browsers carry #Term across the redirect themselves.
+RewriteRule ^([a-z0-9][a-z0-9-]*)/?$ {{site}}$1 [R=303,L]
