@@ -11,8 +11,8 @@ sequenceDiagram
   participant W as w3id.py
   participant F as your fork of w3id.org
   participant U as perma-id/w3id.org
-  You->>W: new --id --title --ttl --docs ...
-  W-->>You: out/ids/<id>/.htaccess + README.md
+  You->>W: new --id --title [--namespace ...]
+  W-->>You: out/ids/<id>/.htaccess + README.md, out/<id>-header.ttl
   You->>W: pr --id
   W->>F: fork, sync, branch add-<id>, commit, push
   W->>U: gh pr create
@@ -37,7 +37,7 @@ flowchart LR
 
 | Accept | URL | Expected `Location` |
 |---|---|---|
-| `text/turtle` | `/<id>/` | ends in `.ttl` |
+| `text/turtle` | `/<id>/` | the `--ttl` URL |
 | `text/html` | `/<id>/` | the docs URL |
 | `text/html` | `/<id>/<Term>` | contains `#<Term>` (only with `--term`) |
 

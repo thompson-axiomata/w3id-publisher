@@ -34,11 +34,8 @@ Needs Python 3.9+ (standard library only). `pr` also needs `git` and the [GitHub
 ```bash
 git clone https://github.com/thompson-axiomata/w3id-publisher && cd w3id-publisher
 
-# 1. Generate out/ids/<id>/.htaccess and README.md
-python w3id.py new --id myonto --title "My Ontology" \
-  --ttl https://raw.githubusercontent.com/you/myonto/main/myonto.ttl \
-  --docs https://you.github.io/myonto/ \
-  --email you@example.org --maintainer "Your Name" --github yourname [--org "Your Org"]
+# 1. Generate out/ids/<id>/ and out/<id>-header.ttl
+python w3id.py new --id myonto --title "My Ontology"
 
 # 2. Review out/ids/myonto/, then open the PR to perma-id/w3id.org
 python w3id.py pr --id myonto
@@ -48,22 +45,28 @@ python w3id.py pr --id myonto
 
 ### Options (`new`)
 
-| Flag | Required | Meaning |
+Only `--id` and `--title` are required. The defaults are in `DEFAULTS` at the top of `w3id.py`. **If you are not Brent Thompson, change them there or pass the flags.**
+
+| Flag | Default | Meaning |
 |---|---|---|
-| `--id` | yes | Identifier: lowercase letters, digits, hyphens. Becomes `https://w3id.org/<id>/` |
-| `--title` | yes | Ontology name used in comments, README and the PR |
-| `--ttl` | yes | HTTPS URL of the Turtle file RDF clients receive |
-| `--docs` | yes | HTTPS URL of the human documentation (e.g. WIDOCO on GitHub Pages) |
-| `--email` | yes | Maintainer contact email |
-| `--maintainer` | yes | Person responsible for the identifier |
-| `--github` | yes | Maintainer's GitHub username (w3id.org reviewers require it) |
-| `--org` | no | Organization shown beside the maintainer |
+| `--id` | required | Lowercase letters, digits, hyphens. Becomes `https://w3id.org/<id>/` |
+| `--title` | required | Ontology name used in comments, README and the PR |
+| `--namespace` | `https://thompsonaxiomata.com/ns/{id}#` | Namespace of the ontology's terms; must end in `#` or `/` |
+| `--creator` | Brent Thompson | `dcterms:creator` in the header, and the creator shown in the registration |
+| `--ttl` | namespace without `#` | HTTPS URL RDF clients are sent to |
+| `--docs` | namespace without `#` | HTTPS URL browsers are sent to; terms add `#Term` |
+| `--maintainer`, `--org` | Brent Thompson, Thompson Axiomata LLC | Who is responsible for the identifier |
+| `--email`, `--github` | brent@thompsonaxiomata.com, TheAlgoDev | Contact details; w3id.org requires the GitHub username |
+
+To use w3id.org itself as the namespace, pass `--namespace https://w3id.org/<id>/` with `--ttl` and `--docs`.
+
+`out/<id>-header.ttl` holds the matching `owl:Ontology` block. The tool does not edit your ontology file.
 
 ## Checklist before you open the PR
 
 1. **Targets are live.** Both URLs resolve over HTTPS. Reviewers check, and a dead target gets the PR parked.
 2. **The name is free.** Browse [`ids/`](https://github.com/perma-id/w3id.org/tree/master/ids) upstream, including case variants. One top-level id per project.
-3. **The ontology uses the new IRI.** Set `owl:Ontology` and the `@prefix` in the `.ttl` to `https://w3id.org/<id>/`.
+3. **The ontology matches the registration.** Its `owl:Ontology` IRI, `@prefix` and `dcterms:creator` match `out/<id>-header.ttl`.
 4. **Run w3id.org's own checks** (optional but fast): in `work/w3id.org`, `(cd tools/check && npm ci)` then `node tools/check/bin/w3id-check.js ids/<id>`.
 5. **Only your directory changes.** The PR touches `ids/<id>/` and nothing else.
 
